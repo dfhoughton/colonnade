@@ -415,3 +415,36 @@ fn nbsp() {
     assert_eq!("foo bar   ", lines[0]);
     assert_eq!("baz \u{00A0}plugh", lines[1]);
 }
+
+#[test]
+fn narrow_viewport_does_not_panic() {
+    // Regression test for #2: a viewport one column too narrow to avoid
+    // wrapping used to panic on a subtraction overflow. Sweep every width
+    // around the point where wrapping starts, for each alignment, and
+    // require either laid out lines that fit or a clean error.
+    let data = vec![
+        vec!["alpha beta gamma", "delta epsilon zeta"],
+        vec!["one two three four", "five six seven eight"],
+    ];
+    for alignment in [
+        Alignment::Left,
+        Alignment::Right,
+        Alignment::Center,
+        Alignment::Justify,
+    ] {
+        for width in 3..=40 {
+            let mut colonnade = Colonnade::new(2, width).unwrap();
+            colonnade.columns[0].set_alignment(alignment);
+            colonnade.columns[1].set_alignment(alignment);
+            colonnade.columns[0].set_padding_right(2);
+            if let Ok(lines) = colonnade.tabulate(&data) {
+                for line in &lines {
+                    assert!(
+                        line.chars().count() <= width,
+                        "line {line:?} is wider than the {width} column viewport"
+                    );
+                }
+            }
+        }
+    }
+}
