@@ -425,9 +425,12 @@ impl Colonnade {
                                     line.push_str(&" ".repeat(surplus - left_bit));
                                 }
                                 Alignment::Right => {
-                                    line.push_str(&" ".repeat(surplus - c.padding_right()));
+                                    // In a viewport too narrow for the padding, give
+                                    // up padding before giving up the text itself.
+                                    let right_padding = c.padding_right().min(surplus);
+                                    line.push_str(&" ".repeat(surplus - right_padding));
                                     line.push_str(&phrase);
-                                    line.push_str(&" ".repeat(c.padding_right()));
+                                    line.push_str(&" ".repeat(right_padding));
                                 }
                                 Alignment::Justify => {
                                     let words: Vec<&str> = phrase.split(' ').collect();
@@ -437,7 +440,8 @@ impl Colonnade {
                                         line.push_str(&" ".repeat(surplus));
                                     } else {
                                         let gaps = words.len() - 1;
-                                        let rearrangeable = surplus + gaps - c.padding_right();
+                                        let right_padding = c.padding_right().min(surplus);
+                                        let rearrangeable = surplus + gaps - right_padding;
                                         let min_spacer = rearrangeable / gaps;
                                         let extra = rearrangeable - min_spacer * gaps;
                                         let extra_offset = words.len() - extra;
@@ -452,7 +456,7 @@ impl Colonnade {
                                                 line.push_str(word);
                                             }
                                         }
-                                        line.push_str(&" ".repeat(c.padding_right()));
+                                        line.push_str(&" ".repeat(right_padding));
                                     }
                                 }
                             }
@@ -470,9 +474,9 @@ impl Colonnade {
                     VerticalAlignment::Top => (),
                     _ => {
                         let blank = c.blank_line();
-                        let end = current_lines.len() - c.padding_bottom();
+                        let end = current_lines.len().saturating_sub(c.padding_bottom());
                         let mut movable_lines = 0;
-                        let mut pointer = end - 1;
+                        let mut pointer = end.saturating_sub(1);
                         let top_pointer = c.padding_top();
                         while pointer < current_lines.len()
                             && current_lines[pointer][c.index].1 == blank
