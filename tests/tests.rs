@@ -530,6 +530,27 @@ fn single_grapheme_word_with_padding_exceeding_column_width_terminates() {
 }
 
 #[test]
+fn viewport_one_column_too_narrow_to_avoid_wrapping_does_not_panic() {
+    // Regression test for issue #2: when the viewport was one column narrower
+    // than needed to avoid wrapping, the truncation loop in `lay_out` shrank
+    // every shrinkable column by one, overshooting the viewport width, and
+    // then panicked computing `required_width() - width` on the next pass.
+    // Sweep every viewport width so the overshoot case is covered regardless
+    // of the exact natural width of the table.
+    let data = vec![
+        vec!["hello world foo bar", "another column of text here"],
+        vec!["short", "a much longer piece of text that will need wrapping"],
+    ];
+    for width in 2..=80 {
+        if let Ok(mut colonnade) = Colonnade::new(2, width) {
+            if let Ok(lines) = colonnade.tabulate(&data) {
+                assert_lines_fit(&lines, width);
+            }
+        }
+    }
+}
+
+#[test]
 fn vertical_alignment_with_bottom_padding_equal_to_line_count_does_not_panic() {
     // `end - 1` underflowed when the bottom padding accounted for every line.
     for valign in [VerticalAlignment::Middle, VerticalAlignment::Bottom] {
